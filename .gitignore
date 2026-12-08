@@ -1,0 +1,17 @@
+# Gradle / build output
+.gradle/
+build/
+out/
+.kotlin/
+
+# IntelliJ
+.idea/
+*.iml
+
+# OS / misc
+.DS_Store
+Thumbs.db
+*.log
+
+# Local secrets (never commit)
+.env
