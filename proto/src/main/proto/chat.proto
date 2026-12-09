@@ -13,7 +13,7 @@ service ChatService {
   rpc SendMessage (SendMessageRequest) returns (ChatMessage);
 
   // Server streaming: first the recent history, then every new message as it arrives.
-  rpc Subscribe (SubscribeRequest) returns (stream ChatMessage);
+  rpc Subscribe (SubscribeRequest) returns (stream ChatEvent);
 }
 
 // A message as stored and broadcast by the server.
@@ -32,4 +32,25 @@ message SendMessageRequest {
 message SubscribeRequest {
   string username = 1;
   int32 history_limit = 2;                  // how many past messages to send first; 0 = server default
+}
+
+
+//the following are for the purposes of notifications
+
+message ChatEvent {
+  oneof event {
+    ChatMessage message = 1;
+    UserJoined user_joined = 2;
+    UserLeft user_left = 3;
+  }
+}
+
+message UserJoined {
+  string username = 1;
+  google.protobuf.Timestamp at = 2;
+}
+
+message UserLeft {
+  string username = 1;
+  google.protobuf.Timestamp at = 2;
 }

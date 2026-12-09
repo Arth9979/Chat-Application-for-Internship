@@ -19,6 +19,11 @@ import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
+//for notifications
+import com.example.chat.proto.ChatEvent
+import kotlinx.coroutines.NonCancellable
+
+
 @Service
 class ChatGrpcService(
     private val store: MessageStore,
@@ -40,35 +45,43 @@ class ChatGrpcService(
 
         val saved = sendLock.withLock {
             val message = withContext(Dispatchers.IO) { store.save(sender, text) }
-            broadcaster.publish(message)
+            broadcaster.publish(RoomEvent.Message(message))
             message
         }
         log.info("Message {} from {}", saved.id, saved.sender)
         return saved.toProto()
     }
 
-    override fun subscribe(request: SubscribeRequest): Flow<ChatMessage> {
+    override fun subscribe(request: SubscribeRequest): Flow<ChatEvent> {
         val username = request.username.ifBlank { "anonymous" }
         val limit = if (request.historyLimit > 0) request.historyLimit else DEFAULT_HISTORY
 
-        return flow {
+        return flow { // cold flow, start production when collect occurs
             var lastSentId = 0L
-            broadcaster.messages
+            broadcaster.events
                 .onSubscription {
                     // Runs only once we are already listening, so nothing sent from now on can be missed.
                     val history = withContext(Dispatchers.IO) { store.recent(limit) }
-                    history.forEach { emit(it) }
+                    history.forEach { emit(RoomEvent.Message(it)) }
+                    // Tell everyone (including this user) that they joined, after their history
+                    broadcaster.publish(RoomEvent.Joined(username))
                 }
-                .collect { message ->
-                    // A message can arrive both in history and live; send it only once.
-                    if (message.id > lastSentId) {
-                        lastSentId = message.id
-                        emit(message.toProto())
+                .collect {  event ->
+                    if (event is RoomEvent.Message) {
+                        // A message can arrive both in history and live; send it only once.
+                        if (event.message.id <= lastSentId) return@collect
+                        lastSentId = event.message.id
                     }
+                    emit(event.toProto())
                 }
         }
             .onStart { log.info("{} subscribed", username) }
-            .onCompletion { log.info("{} disconnected", username) }
+            .onCompletion {
+                // We get here because the client went away, so this coroutine is being cancelled.
+                // NonCancellable lets us still publish the "left" event.
+                withContext(NonCancellable) { broadcaster.publish(RoomEvent.Left(username)) }
+                log.info("{} disconnected", username)
+            }
     }
 
     private fun invalid(description: String) =

@@ -1,6 +1,6 @@
 package com.example.chat.server
 
-import com.example.chat.proto.ChatMessage
+import com.example.chat.proto.ChatEvent
 import com.example.chat.proto.sendMessageRequest
 import com.example.chat.proto.subscribeRequest
 import io.grpc.Status
@@ -41,14 +41,21 @@ class ChatGrpcServiceTest {
         send("alice", "one")
         send("bob", "two")
 
-        val received = mutableListOf<ChatMessage>()
+        val received = mutableListOf<ChatEvent>()
         val job = launch {
-            service.subscribe(subscribeRequest { username = "carol" }).take(3).toList(received)
+            service.subscribe(subscribeRequest { username = "carol" }).take(4).toList(received)
         }
         delay(200)             // let the subscription start
         send("alice", "three") // a live message
 
         withTimeout(2000) { job.join() }
-        assertEquals(listOf("one", "two", "three"), received.map { it.text })
+        val described = received.map { event ->
+            when (event.eventCase) {
+                ChatEvent.EventCase.MESSAGE -> event.message.text
+                ChatEvent.EventCase.USER_JOINED -> "joined:${event.userJoined.username}"
+                else -> "other"
+            }
+        }
+        assertEquals(listOf("one", "two", "joined:carol", "three"), described)
     }
 }
