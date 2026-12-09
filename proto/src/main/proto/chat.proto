@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package chat;
+
+import "google/protobuf/timestamp.proto";
+
+option java_package = "com.example.chat.proto";
+option java_multiple_files = true;
+
+// The chat service: clients send messages and subscribe to the live feed.
+service ChatService {
+  // Unary: send one message, get back the stored version (with id and timestamp).
+  rpc SendMessage (SendMessageRequest) returns (ChatMessage);
+
+  // Server streaming: first the recent history, then every new message as it arrives.
+  rpc Subscribe (SubscribeRequest) returns (stream ChatMessage);
+}
+
+// A message as stored and broadcast by the server.
+message ChatMessage {
+  int64 id = 1;                             // assigned by the server
+  string sender = 2;
+  string text = 3;
+  google.protobuf.Timestamp sent_at = 4;    // assigned by the server
+}
+
+message SendMessageRequest {
+  string sender = 1;
+  string text = 2;
+}
+
+message SubscribeRequest {
+  string username = 1;
+  int32 history_limit = 2;                  // how many past messages to send first; 0 = server default
+}
