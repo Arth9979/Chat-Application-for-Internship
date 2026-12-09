@@ -1,5 +1,9 @@
 package com.example.chat.client
 
+import com.example.chat.proto.ChatEvent
+import com.google.protobuf.Timestamp
+import kotlinx.coroutines.cancelAndJoin
+
 import com.example.chat.proto.ChatMessage
 import com.example.chat.proto.ChatServiceGrpcKt
 import com.example.chat.proto.sendMessageRequest
@@ -34,7 +38,7 @@ fun main(args: Array<String>): Unit = runBlocking { //launching a  blocking co-r
     val receiver = launch {
         try {
             stub.subscribe(subscribeRequest { this.username = username })
-                .collect { println(format(it)) }
+                .collect { event -> describe(event)?.let { println(it) } }
         } catch (e: StatusException) {
             println("Disconnected from server: ${e.status.code}")
         }
@@ -62,9 +66,10 @@ fun main(args: Array<String>): Unit = runBlocking { //launching a  blocking co-r
             }
         }
     }
-
-    receiver.cancel()
-    channel.shutdown().awaitTermination(5, TimeUnit.SECONDS)
+    //not receiver.cancel()
+    //cancel only requested cancellation , to receiver coroutine must run to tell the server
+    receiver.cancelAndJoin() //suspends until the receiver finsishes, frees the thread so that it can run
+    channel.shutdown().awaitTermination(5, TimeUnit.SECONDS) //this would have blocked the thread
     println("Bye!")
 }
 
@@ -76,7 +81,15 @@ private fun askForName(): String {
     }
 }
 
-private fun format(message: ChatMessage): String {
-    val sentAt = Instant.ofEpochSecond(message.sentAt.seconds, message.sentAt.nanos.toLong())
-    return "[${timeFormat.format(sentAt)}] ${message.sender}: ${message.text}"
+private fun describe(event: ChatEvent): String? = when (event.eventCase) {
+    ChatEvent.EventCase.MESSAGE -> format(event.message)
+    ChatEvent.EventCase.USER_JOINED -> "[${time(event.userJoined.at)}] *** ${event.userJoined.username} joined the chat"
+    ChatEvent.EventCase.USER_LEFT -> "[${time(event.userLeft.at)}] *** ${event.userLeft.username} left the chat"
+    else -> null   // EVENT_NOT_SET, or a kind of event this client doesn't know yet
 }
+
+private fun format(message: ChatMessage): String =
+    "[${time(message.sentAt)}] ${message.sender}: ${message.text}"
+
+private fun time(ts: Timestamp): String =
+    timeFormat.format(Instant.ofEpochSecond(ts.seconds, ts.nanos.toLong()))
