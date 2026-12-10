@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: chat-postgres
+    environment:
+      POSTGRES_DB: chat
+      POSTGRES_USER: chat
+      POSTGRES_PASSWORD: chat
+    ports:
+      - "5432:5432"
+    volumes:
+      - chat_data:/var/lib/postgresql
+
+volumes:
+  chat_data:
