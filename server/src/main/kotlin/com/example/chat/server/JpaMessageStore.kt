@@ -4,7 +4,7 @@ import org.springframework.data.domain.Limit
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.temporal.ChronoUnit
-
+//this is an adapter
 @Repository //we will be using MessageRepository as the storage instead of the List in case of in Mem storage
 //some concrete implementation of the interface MessageRepository will be passed
 class JpaMessageStore(private val repository: MessageRepository) : MessageStore {
@@ -17,6 +17,6 @@ class JpaMessageStore(private val repository: MessageRepository) : MessageStore 
 
     override fun recent(limit: Int): List<StoredMessage> =
         repository.findAllByOrderByIdDesc(Limit.of(limit))
-            .map { it.toStored() }
+            .map { it.toStored() } // It is converting the rows into StoredMessage objects, recognised by the server
             .reversed()   // newest-first from the database, oldest-first for the chat
 }
