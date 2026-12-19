@@ -128,12 +128,6 @@ The service tests use the in-memory message store, so they do not need Docker.
 
 ## Known limitations
 
-- **Incoming messages can interrupt typing.** A message that arrives while you are typing is printed
-  in the middle of your line. What you typed is not lost; press Enter as usual.
-  Fixing this needs a terminal UI library.
-- **A very slow client can hold up everyone.** Live events go through a shared buffer of 256 events.
-  If one subscriber stops reading and falls 256 events behind, sending blocks until it catches up.
-  Possible fixes: drop the oldest events for slow clients, or disconnect them.
 - **No authentication, and names are not unique.** Anyone can use any name, and two clients can use the same one.
 - **No encryption.** gRPC runs in plaintext, which is only suitable for local use.
 - **Database errors are not translated.** If the database is down, a client sees a generic `UNKNOWN` error.
