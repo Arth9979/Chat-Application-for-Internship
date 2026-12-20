@@ -132,9 +132,3 @@ The service tests use the in-memory message store, so they do not need Docker.
 - **No encryption.** gRPC runs in plaintext, which is only suitable for local use.
 - **Database errors are not translated.** If the database is down, a client sees a generic `UNKNOWN` error.
 
-## Possible next steps
-
-- Unique usernames and a `/who` command listing who is online
-- Private messages
-- Integration tests against a real Postgres (Testcontainers)
-- Flyway migrations
